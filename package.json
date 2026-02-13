@@ -1,0 +1,33 @@
+{
+  "name": "new-hadist-id",
+  "version": "1.0.0",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "R.M. Reza (renomureza@gmail.com)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/renomureza/hadis-api-id.git"
+  },
+  "scripts": {
+    "dev": "bun --hot index.ts",
+    "start": "bun run index.ts",
+    "test": "bun test",
+    "bench": "bun run scripts/benchmark.ts",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "9",
+    "@types/bun": "latest",
+    "eslint": "9",
+    "typescript-eslint": "^8.55.0"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "elysia": "^1.4.25",
+    "zod": "^4.3.6"
+  }
+}
