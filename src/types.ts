@@ -10,6 +10,13 @@ export type Hadith = {
   id: string;
 };
 
+export type GlobalHadith = Hadith & {
+  narratorSlug: string;
+  narratorName: string;
+  idLower: string;
+  arabLower: string;
+};
+
 export type PackageInfo = {
   name?: string;
   license?: string;

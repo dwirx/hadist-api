@@ -1,58 +1,30 @@
 # new-hadist-id
 
-API hadits Indonesia berbasis Bun yang dimigrasikan dari `hadis-api-id` ke stack baru: `Elysia + Zod`.
+API hadits Indonesia berbasis Bun dengan fokus:
+- kompatibilitas endpoint legacy,
+- validasi input ketat,
+- performa runtime yang stabil.
 
-Tujuan utama migrasi ini:
-- Tetap kompatibel dengan kontrak endpoint API lama.
-- Meningkatkan performa runtime dengan Bun.
-- Menjaga validasi input tetap ketat dan konsisten.
+Stack utama: `Bun + Elysia + Zod`.
 
-## Stack
+## 1. Ringkasan Endpoint
 
-- Runtime: Bun
-- HTTP framework: Elysia
-- Validation: Zod
-- Test runner: bun test
+Endpoint yang tersedia:
+1. `GET /`
+2. `GET /hadith`
+3. `GET /hadith/:narrator?page=1&limit=20`
+4. `GET /hadith/:narrator/:number`
+5. `GET /hadith/all?page=1&limit=20&q=&narrator=`
+6. `GET /hadith/search?page=1&limit=20&q=&narrator=` (alias dari `/hadith/all`)
 
-## Compatibility
+Catatan kompatibilitas:
+- Endpoint lama tetap dipertahankan.
+- Endpoint global (`/hadith/all` dan `/hadith/search`) memakai format respons modern.
 
-`new-hadist-id` mempertahankan endpoint lama:
-- `GET /`
-- `GET /hadith`
-- `GET /hadith/:narrator?page=1&limit=20`
-- `GET /hadith/:narrator/:number`
-
-Untuk kasus tidak valid / tidak ditemukan, response dipertahankan mengikuti perilaku lama:
-
-```json
-{
-  "code": 404,
-  "message": "not found"
-}
-```
-
-## Project Structure
-
-```txt
-new-hadist-id/
-├─ index.ts                 # Entrypoint server
-├─ src/
-│  ├─ app.ts                # Registrasi route Elysia
-│  ├─ data-store.ts         # Preload + cache data JSON
-│  ├─ hadith-service.ts     # Business logic endpoint hadith
-│  ├─ paginate.ts           # Utility pagination kompatibel versi lama
-│  ├─ errors.ts             # Error domain + payload legacy
-│  ├─ types.ts              # Shared types
-│  └─ data/                 # Dataset hadith JSON
-├─ test/
-│  └─ api.contract.test.ts  # Contract test kompatibilitas API
-└─ scripts/
-   └─ benchmark.ts          # Benchmark endpoint via app.handle()
-```
+## 2. Quick Start
 
 ## Requirements
-
-- Bun v1.3+ direkomendasikan
+- Bun `>= 1.3`
 
 Cek versi:
 
@@ -60,19 +32,31 @@ Cek versi:
 bun --version
 ```
 
-## Installation
+Install dependency:
 
 ```bash
 bun install
 ```
 
-## Environment Variables
+Jalankan server (development):
 
-Variabel yang didukung:
+```bash
+bun run dev
+```
 
-- `PORT` (default: `3000`)
-- `BASE_URL` (default: `http://localhost:${PORT}`)
-- `BENCH_ITERATIONS` (opsional, untuk benchmark; default: `2000`)
+Jalankan server (normal):
+
+```bash
+bun run start
+```
+
+## 3. Konfigurasi Environment
+
+Variabel environment yang didukung:
+- `PORT`: default `3000`
+- `BASE_URL`: default `http://localhost:${PORT}`
+- `BENCH_ITERATIONS`: jumlah iterasi benchmark per endpoint, default `2000`
+- `BENCH_WARMUP`: jumlah warmup benchmark per endpoint, default `200`
 
 Contoh:
 
@@ -80,34 +64,36 @@ Contoh:
 PORT=4000 BASE_URL=http://localhost:4000 bun run start
 ```
 
-## Run
+## 4. Struktur Project
 
-Mode development (hot reload):
-
-```bash
-bun run dev
+```txt
+new-hadist-id/
+├─ index.ts
+├─ src/
+│  ├─ app.ts
+│  ├─ data-store.ts
+│  ├─ hadith-service.ts
+│  ├─ paginate.ts
+│  ├─ errors.ts
+│  ├─ types.ts
+│  └─ data/
+├─ test/
+│  └─ api.contract.test.ts
+├─ scripts/
+│  └─ benchmark.ts
+└─ docs/
+   └─ plans/
 ```
 
-Mode start biasa:
+## 5. Detail Kontrak API
 
-```bash
-bun run start
-```
+Base URL default: `http://localhost:3000`
 
-## Scripts
+### 5.1 `GET /`
 
-```bash
-bun run dev
-bun run start
-bun run test
-bun run bench
-```
-
-## API Endpoints
-
-### 1) `GET /`
-
-Informasi metadata API dan daftar endpoint.
+Tujuan:
+- metadata aplikasi,
+- daftar endpoint yang aktif.
 
 Contoh:
 
@@ -115,9 +101,13 @@ Contoh:
 curl http://localhost:3000/
 ```
 
-### 2) `GET /hadith`
+Status:
+- `200 OK`
 
-Mengambil daftar perawi.
+### 5.2 `GET /hadith`
+
+Tujuan:
+- mengambil daftar perawi.
 
 Contoh:
 
@@ -125,9 +115,32 @@ Contoh:
 curl http://localhost:3000/hadith
 ```
 
-### 3) `GET /hadith/:narrator?page=1&limit=20`
+Status:
+- `200 OK`
 
-Mengambil daftar hadith per perawi dengan pagination.
+Respons (ringkas):
+
+```json
+[
+  {
+    "name": "Abu Dawud",
+    "slug": "abu-dawud",
+    "total": 4419
+  }
+]
+```
+
+### 5.3 `GET /hadith/:narrator?page=1&limit=20`
+
+Tujuan:
+- mengambil hadits per perawi dengan pagination legacy.
+
+Path params:
+- `narrator`: slug perawi, contoh `abu-dawud`, `muslim`, `bukhari`.
+
+Query params:
+- `page`: integer positif, default `1`
+- `limit`: integer positif, default `20`
 
 Contoh:
 
@@ -135,26 +148,84 @@ Contoh:
 curl "http://localhost:3000/hadith/abu-dawud?page=1&limit=2"
 ```
 
-Contoh bentuk response (ringkas):
+Status:
+- `200 OK`
+- `404 Not Found` (narrator tidak ada / query invalid / page out of range)
+
+### 5.4 `GET /hadith/:narrator/:number`
+
+Tujuan:
+- mengambil satu hadits spesifik berdasarkan nomor.
+
+Path params:
+- `narrator`: slug perawi
+- `number`: integer positif
+
+Contoh:
+
+```bash
+curl http://localhost:3000/hadith/abu-dawud/1
+```
+
+Status:
+- `200 OK`
+- `404 Not Found` (narrator atau nomor tidak ditemukan / invalid)
+
+### 5.5 `GET /hadith/all?page=1&limit=20&q=&narrator=`
+
+Tujuan:
+- agregasi lintas semua perawi,
+- pencarian global di field `id` + `arab`,
+- filter perawi opsional.
+
+Query params:
+- `page`: integer positif, default `1`
+- `limit`: integer positif, default `20` (dibatasi maksimum `100`)
+- `q`: keyword pencarian (opsional), dicari di `id` dan `arab`
+- `narrator`: slug perawi (opsional), contoh `muslim`
+
+Contoh penggunaan:
+
+```bash
+# feed global tanpa filter
+curl "http://localhost:3000/hadith/all?page=1&limit=5"
+
+# search global (latin)
+curl "http://localhost:3000/hadith/all?page=1&limit=10&q=allah"
+
+# search global (arab)
+curl "http://localhost:3000/hadith/all?page=1&limit=10&q=%D8%A7%D9%84%D9%84%D9%87"
+
+# filter perawi + search
+curl "http://localhost:3000/hadith/all?page=1&limit=10&q=allah&narrator=muslim"
+```
+
+Status:
+- `200 OK`
+- `404 Not Found` (query invalid atau `narrator` filter tidak dikenal)
+
+Respons modern:
 
 ```json
 {
-  "name": "Abu Dawud",
-  "slug": "abu-dawud",
-  "total": 4419,
-  "pagination": {
-    "totalItems": 4419,
-    "currentPage": 1,
-    "pageSize": 2,
-    "totalPages": 2210,
-    "startPage": 1,
-    "endPage": 10,
-    "startIndex": 0,
-    "endIndex": 1,
-    "pages": [1, 2, 3]
+  "meta": {
+    "page": 1,
+    "limit": 10,
+    "totalItems": 123,
+    "totalPages": 13,
+    "hasNext": true,
+    "hasPrev": false
   },
-  "items": [
+  "filters": {
+    "q": "allah",
+    "narrator": "muslim"
+  },
+  "data": [
     {
+      "narrator": {
+        "slug": "muslim",
+        "name": "Muslim"
+      },
       "number": 1,
       "arab": "...",
       "id": "..."
@@ -163,33 +234,61 @@ Contoh bentuk response (ringkas):
 }
 ```
 
-### 4) `GET /hadith/:narrator/:number`
+### 5.6 `GET /hadith/search?...`
 
-Mengambil satu hadith berdasarkan nomor.
+Endpoint alias untuk `/hadith/all`.
+Kontrak request dan response identik.
 
 Contoh:
 
 ```bash
-curl http://localhost:3000/hadith/abu-dawud/1
+curl "http://localhost:3000/hadith/search?page=1&limit=10&q=allah&narrator=muslim"
 ```
 
-## Testing
+## 6. Error Contract
 
-Menjalankan seluruh contract test:
+Untuk kasus not found/invalid, payload legacy tetap dipertahankan:
+
+```json
+{
+  "code": 404,
+  "message": "not found"
+}
+```
+
+Contoh skenario yang mengembalikan payload di atas:
+- route tidak ada,
+- `narrator` tidak valid,
+- `number` bukan integer positif,
+- `page`/`limit` tidak valid,
+- `page` melebihi total halaman,
+- filter `narrator` pada endpoint global tidak dikenal.
+
+## 7. Cara Testing
+
+Jalankan seluruh contract test:
 
 ```bash
 bun test
 ```
 
-Contract test mencakup:
-- Response endpoint utama.
-- Kasus not found narrator/hadith.
-- Query/path invalid.
-- Unknown route.
+Atau jalankan file test kontrak saja:
 
-## Benchmark
+```bash
+bun test test/api.contract.test.ts
+```
 
-Menjalankan benchmark cepat internal tanpa membuka port jaringan:
+Cakupan test saat ini:
+- kontrak endpoint legacy,
+- endpoint global `/hadith/all`,
+- endpoint alias `/hadith/search`,
+- pencarian `id + arab`,
+- filter `narrator`,
+- error contract legacy.
+
+## 8. Benchmark Performa
+
+Jalankan benchmark internal (tanpa expose port):
 
 ```bash
 bun run bench
@@ -198,10 +297,62 @@ bun run bench
 Custom iterasi:
 
 ```bash
-BENCH_ITERATIONS=5000 bun run bench
+BENCH_ITERATIONS=3000 BENCH_WARMUP=300 bun run bench
 ```
 
-## Notes
+Skenario benchmark:
+- endpoint legacy (`/hadith`, `/hadith/:narrator`, `/hadith/:narrator/:number`),
+- feed global `/hadith/all`,
+- filter global berdasarkan narrator,
+- search global keyword latin dan arab,
+- alias endpoint `/hadith/search`.
 
-- Data hadith dimuat dari JSON dan dicache saat runtime agar request berikutnya lebih cepat.
-- Validasi route/query dilakukan dengan Zod, tetapi untuk kompatibilitas legacy error dipetakan ke payload 404 `not found`.
+Metrik yang dilaporkan:
+- `rps` (request per second)
+- `total` (total waktu iterasi)
+- `avg`, `min`, `p95`, `max` (ms per request)
+
+### Hasil benchmark terbaru
+
+Tanggal run: **13 Februari 2026**  
+Perintah:
+
+```bash
+BENCH_ITERATIONS=100 BENCH_WARMUP=20 bun run bench
+```
+
+Hasil:
+
+```txt
+GET /hadith
+  rps=12841.58 | total=7.79ms | avg=0.076ms | min=0.015ms | p95=0.162ms | max=1.920ms
+GET /hadith/abu-dawud?page=1&limit=20
+  rps=1344.87 | total=74.36ms | avg=0.740ms | min=0.340ms | p95=1.682ms | max=6.341ms
+GET /hadith/abu-dawud/1
+  rps=8229.30 | total=12.15ms | avg=0.121ms | min=0.040ms | p95=0.273ms | max=0.393ms
+GET /hadith/all?page=1&limit=20
+  rps=1869.71 | total=53.48ms | avg=0.534ms | min=0.342ms | p95=0.784ms | max=1.672ms
+GET /hadith/all?page=1&limit=20&narrator=muslim
+  rps=479.76 | total=208.44ms | avg=2.084ms | min=1.612ms | p95=2.463ms | max=5.960ms
+GET /hadith/all?page=1&limit=20&q=allah
+  rps=4.92 | total=20330.57ms | avg=203.305ms | min=157.631ms | p95=222.760ms | max=278.606ms
+GET /hadith/all?page=1&limit=20&q=الله
+  rps=10.66 | total=9377.87ms | avg=93.778ms | min=75.391ms | p95=111.832ms | max=152.053ms
+GET /hadith/search?page=1&limit=20&q=allah&narrator=muslim
+  rps=30.13 | total=3318.57ms | avg=33.185ms | min=29.239ms | p95=39.062ms | max=60.893ms
+```
+
+Interpretasi cepat:
+- Endpoint tanpa keyword search sangat cepat karena langsung baca dari cache/index memory.
+- Query search global lintas semua data (`q=...`) paling mahal karena harus scan data besar.
+- Menambahkan `narrator` pada search global membuat performa jauh lebih baik karena ruang pencarian menyempit.
+- Endpoint alias `/hadith/search` punya performa konsisten dengan kontrak yang sama seperti `/hadith/all`.
+
+## 9. Catatan Performa Implementasi
+
+Untuk endpoint global, data dinormalisasi dan diindeks satu kali saat startup (`data-store`).
+Ini menghindari biaya merge ulang data setiap request, sehingga performa lebih stabil pada traffic berulang.
+
+## 10. Lisensi
+
+MIT

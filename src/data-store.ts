@@ -1,8 +1,9 @@
-import type { Hadith, Narrator } from './types';
+import type { GlobalHadith, Hadith, Narrator } from './types';
 
 type DataStore = {
   narrators: Narrator[];
   hadithByNarrator: Record<string, Hadith[]>;
+  allHadith: GlobalHadith[];
 };
 
 let storePromise: Promise<DataStore> | null = null;
@@ -18,10 +19,21 @@ const createDataStore = async (): Promise<DataStore> => {
       return [narrator.slug, hadith] as const;
     })
   );
+  const hadithByNarrator = Object.fromEntries(pairs);
+  const allHadith = narrators.flatMap((narrator) =>
+    (hadithByNarrator[narrator.slug] ?? []).map((item) => ({
+      ...item,
+      narratorSlug: narrator.slug,
+      narratorName: narrator.name,
+      idLower: item.id.toLowerCase(),
+      arabLower: item.arab.toLowerCase(),
+    }))
+  );
 
   return {
     narrators,
-    hadithByNarrator: Object.fromEntries(pairs),
+    hadithByNarrator,
+    allHadith,
   };
 };
 

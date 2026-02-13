@@ -1,6 +1,11 @@
 import { Elysia } from 'elysia';
 import { z } from 'zod';
-import { getHadithByNumber, getHadithList, getNarrators } from './hadith-service';
+import {
+  getAllHadith,
+  getHadithByNumber,
+  getHadithList,
+  getNarrators,
+} from './hadith-service';
 import { NotFoundError, legacyNotFoundPayload } from './errors';
 import type { PackageInfo } from './types';
 
@@ -16,6 +21,13 @@ const hadithParamsSchema = z.object({
 const hadithQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().default(20),
+});
+
+const hadithAllQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().default(20),
+  q: z.string().trim().default(''),
+  narrator: z.string().trim().default(''),
 });
 
 type AppOptions = {
@@ -40,9 +52,27 @@ export const createApp = (options: AppOptions) =>
         `${options.baseUrl}/hadith`,
         `${options.baseUrl}/hadith/abu-dawud?page=1&limit=20`,
         `${options.baseUrl}/hadith/abu-dawud/1`,
+        `${options.baseUrl}/hadith/all?page=1&limit=20&q=&narrator=`,
+        `${options.baseUrl}/hadith/search?page=1&limit=20&q=&narrator=`,
       ],
     }))
     .get('/hadith', async () => getNarrators())
+    .get('/hadith/all', async ({ query }) => {
+      const parsedQuery = hadithAllQuerySchema.safeParse(query);
+      if (!parsedQuery.success) {
+        throw new NotFoundError();
+      }
+
+      return getAllHadith(parsedQuery.data);
+    })
+    .get('/hadith/search', async ({ query }) => {
+      const parsedQuery = hadithAllQuerySchema.safeParse(query);
+      if (!parsedQuery.success) {
+        throw new NotFoundError();
+      }
+
+      return getAllHadith(parsedQuery.data);
+    })
     .get('/hadith/:narrator', async ({ params, query }) => {
       const parsedParams = narratorParamsSchema.safeParse(params);
       const parsedQuery = hadithQuerySchema.safeParse(query);
